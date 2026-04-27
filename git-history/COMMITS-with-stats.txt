@@ -1,0 +1,375 @@
+commit fa59e527d0924165ad20874f9d7acab79c1d9fb1
+Author: Stuart <stuartr@sewo.io>
+Date:   Mon Apr 27 19:27:40 2026 +1200
+
+    docs(contentPack): add PROMPT_TEMPLATE_EXAMPLE.md — the skeleton to fork 60 times
+    
+    Per request: a structural example for the rewriter prompts. Covers:
+    - The 60-cell matrix (4 styles × 5 formats × ~3 platforms) with which
+      cells are seeded, which are blocked (google_rsa splitter), which are
+      edge cases (quiet × story image-free conflict)
+    - system_prompt anatomy: 13 sections labelled UNIVERSAL vs
+      STYLE-SPECIFIC vs FORMAT-SPECIFIC vs PLATFORM-SPECIFIC, so it's
+      obvious what changes per row
+    - user_prompt_template skeleton (~95% identical across the 60; only
+      EMIT-line tool name + format-conditional placeholder lines change)
+    - input_schema skeleton: universal frame + per-format expansion
+      (post / carousel / ad / google_rsa) + universal contentBlock
+    - Tool-name reference table (matches pickToolName derivation in
+      rewriter.js)
+    - Variation matrix: what changes per row (~20% of bytes) vs what's
+      universal (~80% of bytes)
+    - Suggestion: author universal theory ONCE in a composer, fork only
+      the per-row diffs (offers the /tmp draft I have ready)
+    - Authoring checklist + post-seed sanity-check SQL snippet
+    
+    I am NOT authoring prompt content. The example is structural only —
+    the user holds the pen on register and theory.
+
+ docs/contentPack/PROMPT_TEMPLATE_EXAMPLE.md | 591 ++++++++++++++++++++++++++++
+ 1 file changed, 591 insertions(+)
+
+commit 2bf4edc34a9569e9f4e4430647d3b0b3920834cc
+Author: Stuart <stuartr@sewo.io>
+Date:   Mon Apr 27 17:42:30 2026 +1200
+
+    docs(contentPack): expand §9 output contract — quantities, shapes, enums
+    
+    §9 was thin (deferred to the brief). Replaced with:
+    - variation count rule (5 hooks + 2 of each beat; google_rsa = 15+4)
+    - per-format output JSON shape (post, carousel, story, ad, google_rsa)
+      with row totals (post=9, carousel=21, ad=30, google_rsa=20)
+    - per-style emitted_variant enums
+    - per-style image rules (image-free vs image-required + gate enforcement)
+    - emphasis_run requirements per style + max-word caps
+    - tool name convention with full mapping table
+    - splitIntoVariations beat_key naming convention per format
+    - required vs optional content fields per format
+    - universal output rules
+
+ docs/contentPack/INPUTS_AND_VARIABLES.md | 254 ++++++++++++++++++++++++++++++-
+ 1 file changed, 249 insertions(+), 5 deletions(-)
+
+commit ceeb2567b83ad307a66eb60305e4a8c3dcd8e22c
+Author: Stuart <stuartr@sewo.io>
+Date:   Mon Apr 27 17:35:47 2026 +1200
+
+    contentPack: approval API + UI + wiring audit + cron disable
+    
+    NEW
+    - api/workspace/variations.js (4 endpoints: GET runs/:id/variations,
+      PATCH variations/:id, DELETE variations/:id, POST runs/:id/compose)
+    - src/pages/WorkspaceApprovalPage.jsx (operator approval surface —
+      per-slot card with KEEP / EDIT / DELETE per row, Send to Render
+      when every beat has ≥1 keep)
+    - docs/contentPack/INPUTS_AND_VARIABLES.md (380 lines: exhaustive
+      contract of what each rewriter sees — every placeholder, source,
+      shape, and what's NOT exposed)
+    - docs/contentPack/WIRING_AUDIT.md (every code path traced from
+      operator click → rendered image, with explicit gap list)
+    
+    MODIFIED
+    - src/App.jsx — route /workspace/runs/:id/approve
+    - src/pages/WorkspaceRunPage.jsx — link to approval page
+    - server.js — variations routes registered BEFORE runs wildcard so
+      /runs/:id/variations and /runs/:id/compose dispatch to variations.js
+    - api/cron/process-content-producer-batches.js — gutted to a no-op
+      handler (returns 200 with {disabled: true}). The Anthropic Batch
+      API path was dropped in the contentPack rebuild because
+      multiPassWriter is itself a 13-call pipeline and doesn't compose
+      with batch.
+    
+    WIRING VERIFIED
+    - npm run build passes (frontend compiles)
+    - compose handler reconstructs full placement via buildOutputConfig
+      so the renderer gets dimensions + char_limits, not just placement_id
+    - variations API + 3 server routes import cleanly
+    - Path 1 (operator submit → contentPack.generate writes variations)
+    - Path 2 (UI loads variations, operator KEEP/EDIT/DELETE)
+    - Path 3 (Send to Render → composeApproved → renderEmission →
+      workspace_run_outputs)
+    
+    GAPS FLAGGED (not fixes — for the next iteration)
+    - Multi-topic runs (UI groups by slot, not by topic)
+    - Edited content schema re-validation
+    - Render-failure retry button
+    - Image preview alongside variation rows
+    - Cron registration (scheduler) should be removed externally
+    - Anthropic credits required for live E2E
+
+ api/cron/process-content-producer-batches.js | 106 ++-----
+ api/workspace/variations.js                  | 258 +++++++++++++++++
+ docs/contentPack/INPUTS_AND_VARIABLES.md     | 413 +++++++++++++++++++++++++++
+ docs/contentPack/WIRING_AUDIT.md             | 279 ++++++++++++++++++
+ server.js                                    |  16 ++
+ src/App.jsx                                  |   9 +
+ src/pages/WorkspaceApprovalPage.jsx          | 294 +++++++++++++++++++
+ src/pages/WorkspaceRunPage.jsx               |  11 +-
+ 8 files changed, 1294 insertions(+), 92 deletions(-)
+
+commit 4cc69d23d56f4aafee340277390126f428c44810
+Author: Stuart <stuartr@sewo.io>
+Date:   Mon Apr 27 17:13:49 2026 +1200
+
+    contentPack: seed 6 more rewriter prompts (Opus sub-agent batch 2)
+    
+    Six parallel Opus 4.7 sub-agents each authored one (style × format ×
+    platform) row, given the full brief + gate spec + 3 worked examples
+    as context. All 6 parsed, validated against the 8-key shape, and
+    seeded successfully.
+    
+    Total active rewriter_prompts: 10
+      brutalist × post × {facebook, instagram, linkedin}
+      brutalist × carousel × {linkedin, instagram}
+      brutalist × ad × meta
+      brutalist × google_rsa × google
+      quiet_editorial × post × linkedin
+      duotone_editorial × post × instagram
+      magazine_cover_portrait × post × linkedin
+    
+    Sub-agent output normalisation: one agent emitted "tool_name" instead
+    of "is_active" — seed script strips unknown keys + defaults
+    is_active=true. Tool name is derived in rewriter.js via
+    pickToolName(format, styleLanguage), so the data column is unused.
+    
+    Spot-check on brutalist×post×instagram passed all 11 quality markers
+    (register / fold / hashtags / em-dash / fact_refs / body=empty /
+    material_lead enum / tool name / etc).
+    
+    Remaining ~30 prompts (other style × format × platform combinations)
+    can be authored by re-running the same sub-agent dispatcher with
+    different targets — the seed script generalises trivially.
+
+ scripts/seed-rewriter-prompts-batch2.mjs | 57 ++++++++++++++++++++++++++++++++
+ 1 file changed, 57 insertions(+)
+
+commit b5f15c1b4922f91bb98374d1bdb61367ffd543a3
+Author: Stuart <stuartr@sewo.io>
+Date:   Mon Apr 27 17:12:27 2026 +1200
+
+    contentPack: dummy-data smoke test + marker-word gate fix
+    
+    scripts/smoke-contentpack-dummy.mjs — verifies wiring without
+    spending Anthropic/FAL credits:
+      - multi_pass_scripts INSERT respects CHECK constraints
+      - style_variations INSERT works (9 rows: 5 hook + 2 body + 2 caption)
+      - script_usage INSERT works
+      - mechanicalGate detects planted em-dash as warning
+      - cartesian product correct (4 keep variations across 3 beats → 2 compositions)
+      - cascade delete works
+    
+    mechanicalGate.js: marker-word check switched from word-boundary regex
+    to case-insensitive substring. Word-boundary failed for markers like
+    "$40,000" (starts with non-word char $). Spec requires substring; the
+    renderer's highlight uses substring match too. The previous code
+    flagged 3 false-positive criticals on dummy emissions where every
+    \$-prefixed marker was rejected.
+
+ api/lib/contentPack/mechanicalGate.js |   9 +-
+ scripts/smoke-contentpack-dummy.mjs   | 188 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 194 insertions(+), 3 deletions(-)
+
+commit 01ac5d66a463d5b3de21a456225458ebcda77245
+Author: Stuart <stuartr@sewo.io>
+Date:   Mon Apr 27 17:02:06 2026 +1200
+
+    contentPack rebuild — replaces contentProducer with multiPassWriter pipeline
+    
+    Phases 0-7 of the rebuild plan executed. Phase 7 smoke test reached the
+    Anthropic API and stopped at a 400 (credit balance) — code path verified;
+    re-run after topping up credits for full E2E.
+    
+    Phase 0 (verify): Found multiPassWriter returns legacy beat shape
+    {beat_type,voiceover,visual_prompts[]}, distillBrief signature requires
+    {topic,brandKit,brandProfile,researchContext} (not just topic+profile),
+    design_language_id lives on brand_profiles, no existing
+    production-package table. Decisions logged in contentPack-spec/README.md.
+    
+    Phase 1 (spec edits): Corrected design_language_id table reference,
+    distillBrief signature, beat shape (visual_prompts kept as ARRAY to
+    preserve multi-shot info), added beatTransform module + compose.js
+    contract, removed nonexistent brandHandoff.research._id reference.
+    
+    Phase 2 (migration): Applied 4 tables (multi_pass_scripts,
+    script_usage, style_variations, rewriter_prompts) to project
+    uscmvlfleccbctuvhhcj. Added input_schema jsonb column to
+    rewriter_prompts (spec required for tool_use validator).
+    
+    Phase 3 (prompts): Seeded 4 of ~60 (style × format × platform)
+    combinations: brutalist×post×facebook (smoke target),
+    brutalist×carousel×linkedin, brutalist×ad×meta,
+    quiet_editorial×post×linkedin. Remaining ~56 deferred to a separate
+    authoring pass (the spec's scope, not this build).
+    
+    Phase 4 (modules): 7 files in api/lib/contentPack/
+    - beatTransform.js — legacy {beat_type,voiceover,visual_prompts[]}
+      → contentPack {beat_key,prose,visual_prompts[],fact_refs[]}
+    - scriptStore.js — saveScript, loadScript, listForBrand,
+      recordScriptUsage; service-role Supabase client
+    - mechanicalGate.js — em-dash, forbidden_terms, prohibited_phrases,
+      marker-word verbatim, fact_ref shape, image-free style
+      enforcement, RSA banned chars + duplicates, 14-char max-word
+    - hookEnrichment.js — Sonnet 4.6 fallback for legacy scripts
+      missing hook_variations[]
+    - rewriter.js — loads active rewriter_prompts row, interpolates
+      user_prompt_template, fires Opus 4.7 with cached system, gates,
+      retries once on critical, persists per-variation rows
+    - compose.js — cartesian product of approved variations, calls
+      renderEmission directly (no separate picker service)
+    - index.js — orchestrator: distill → multiPass → beatTransform →
+      hookEnrichment(if needed) → saveScript → per-slot rewriter
+    
+    Phase 5 (workspaceRunner): produceContent → contentPack.generate.
+    Replaced 192-line block (call + judge routing + render loop) with
+    ~50 lines (call + needs_review placeholder rows). Anthropic Batch API
+    path stubbed (throws on invocation; cron file at
+    api/cron/process-content-producer-batches.js should be disabled).
+    1218 → 1072 lines.
+    
+    Phase 6 (delete): Removed 8 files from api/lib/contentProducer/:
+    index, batch, systemPrompt, userPrompt, qualityGates, packSchema,
+    editorialJudge, repairCarouselEmission. Retained outputConfig,
+    renderEmission, brandPalette, slotContracts as shared infra (per
+    spec, not in delete list — moved-to-top-level was deferred).
+    
+    Phase 7 (smoke test): scripts/smoke-contentpack.mjs runs the
+    Assureful subrogation topic against post.facebook only.
+    Verified up to the first Anthropic call. Hit
+    "credit balance is too low" — external billing, not a code issue.
+    Re-run after topping up.
+    
+    Known follow-ups:
+    - 56 rewriter prompts to author for full coverage
+    - Anthropic credits required before E2E smoke completes
+    - Cron at api/cron/process-content-producer-batches.js should be
+      disabled (it now invokes a stubbed function that throws)
+    - Approval UI (separate frontend track) needed for compose.js to
+      fire from operator action
+
+ api/lib/contentPack/beatTransform.js              | 108 +++
+ api/lib/contentPack/compose.js                    | 213 +++++
+ api/lib/contentPack/hookEnrichment.js             | 199 +++++
+ api/lib/contentPack/index.js                      | 161 ++++
+ api/lib/contentPack/mechanicalGate.js             | 261 ++++++
+ api/lib/contentPack/rewriter.js                   | 239 ++++++
+ api/lib/contentPack/scriptStore.js                | 123 +++
+ api/lib/contentProducer/batch.js                  | 252 ------
+ api/lib/contentProducer/editorialJudge.js         | 605 --------------
+ api/lib/contentProducer/index.js                  | 589 -------------
+ api/lib/contentProducer/packSchema.js             | 408 ---------
+ api/lib/contentProducer/qualityGates.js           | 447 ----------
+ api/lib/contentProducer/repairCarouselEmission.js | 203 -----
+ api/lib/contentProducer/systemPrompt.js           | 958 ----------------------
+ api/lib/contentProducer/userPrompt.js             | 214 -----
+ api/lib/workspaceRunner.js                        | 492 +----------
+ contentPack-spec/01_MIGRATION.sql                 |   1 +
+ scripts/seed-rewriter-prompts.mjs                 | 730 +++++++++++++++++
+ scripts/smoke-contentpack.mjs                     | 187 +++++
+ 19 files changed, 2264 insertions(+), 4126 deletions(-)
+
+commit fef2647c2320c2c8edca5a611a6f8fb906a0714e
+Author: Stuart <stuartr@sewo.io>
+Date:   Mon Apr 27 16:36:36 2026 +1200
+
+    contentPack-spec: Phase 0/1 corrections from verification pass
+    
+    - brand_kits.design_language_id → brand_profiles.design_language_id
+      (column lives on brand_profiles per 20260421_ads_design_language.sql)
+    - distill({...}) → distillBrief({ topic, brandKit, brandProfile,
+      researchContext, ... }); proper signature, drops nonexistent
+      brandHandoff.research?._id reference
+    - Beat shape: keep visual_prompts as ARRAY (1-8 multi-shot from
+      multiPassWriter) — migration changed accordingly
+    - Add beatTransform.js as build step 4.0 (legacy multiPassWriter
+      output → contentPack beat shape)
+    - Add compose.js contract: cartesian product of approved variations
+      → calls renderEmission directly (no new picker service)
+    - Move outputConfig.js / renderEmission.js / brandPalette.js to
+      api/lib/ (top-level, NOT in delete list)
+    - research_id propagation: orchestrator takes researchContext from
+      caller (workspaceRunner already has it from topicResearcher)
+    - Cutover order updated: 13 numbered steps including step 0 (move
+      shared infra files) and explicit cron-resume drop
+
+ contentPack-spec/01_MIGRATION.sql                  |   9 +-
+ .../02_REWRITER_PROMPT_AUTHORING_BRIEF.md          |  14 +-
+ .../03_HOOK_ENRICHMENT_INPUT_CONTRACT.md           |   2 +-
+ contentPack-spec/05_RUNTIME_DATA_FLOW.md           | 192 ++++++++++++++++-----
+ contentPack-spec/README.md                         |  37 +++-
+ 5 files changed, 198 insertions(+), 56 deletions(-)
+
+commit ae6267a23f38f6d10e7f8615141ab2a72cd6458c
+Author: Stuart <stuartr@sewo.io>
+Date:   Mon Apr 27 15:42:26 2026 +1200
+
+    docs: contentPack design spec (replaces contentProducer)
+    
+    5 documents + README, all in /contentPack-spec/. Specification only;
+    no code applied, no migration run, no existing files modified.
+    
+    What this spec replaces:
+      - api/lib/contentProducer/ (the v3-v6 single-call multi-format
+        emitter) gets deleted when the new pipeline ships
+      - imports from contentProducer in workspaceRunner are replaced
+    
+    What stays untouched:
+      - api/lib/fichteanWriter/ (multi-pass writer = engagement engine)
+      - api/lib/briefDistiller.js
+      - api/lib/audienceResearchEngine.js / agentic
+      - compositor / templates / image rendering / publishing
+    
+    The new architecture (5 stages):
+      A. Distill + multiPassWriter + persist script
+         (script is a first-class reusable asset; brand-scoped;
+          ≥5 hook_variations enforced by CHECK constraint)
+      B. Per-output rewriter loop — one Opus call per output, each
+         reading an active prompt row from a new rewriter_prompts
+         table (~60 rows, 4 styles × 5 formats × ~3 platforms)
+      C. Mechanical gate per emission, ONE retry on critical violation
+      D. Variations land as approvable rows in style_variations
+         (pending | keep | edited; deletion = hard delete)
+      E. Approval UI cartesian-product of keep'd variations triggers
+         render. No compositions table.
+    
+    4 new tables:
+      - multi_pass_scripts (script storage, brand-scoped, FK research_id
+        + research_snapshot for self-contained retention)
+      - script_usage (operator visibility — "this script has been used
+        for post.facebook ✓, carousel.linkedin ✓, ad.meta ✗")
+      - style_variations (rewriter outputs as approvable rows)
+      - rewriter_prompts (platform-wide prompt library, populated by an
+        external prompt-writing AI consuming the brief)
+    
+    Architectural decisions locked:
+      - Style language is platform-wide (4 styles), preconfigured per
+        brand in brand_kits.design_language_id
+      - No shared kernel (each prompt row is self-contained; Option A)
+      - Rewriter prompts are data, not code (DB rows; updates via
+        re-running the prompt AI, not deploys)
+      - Editorial judge: gone (multi-pass writer's reviewer pass is
+        the only editorial gate)
+      - Cross-brand script reuse: rejected (FK constraint)
+      - Stories format included from day one
+    
+    Files:
+      README.md                              (orientation, locked decisions)
+      01_MIGRATION.sql                       (4-table migration with RLS)
+      02_REWRITER_PROMPT_AUTHORING_BRIEF.md  (spec for prompt-writing AI)
+      03_HOOK_ENRICHMENT_INPUT_CONTRACT.md   (inputs/outputs for legacy
+                                              script enrichment)
+      04_MECHANICAL_GATE_SPEC.md             (per-emission validator —
+                                              em-dash, forbidden-term,
+                                              marker-word verbatim,
+                                              fact-ref shape, RSA rules)
+      05_RUNTIME_DATA_FLOW.md                (orchestrator pipeline trace
+                                              + cost shape + cutover order)
+    
+    Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
+
+ contentPack-spec/01_MIGRATION.sql                  | 247 ++++++++++
+ .../02_REWRITER_PROMPT_AUTHORING_BRIEF.md          | 507 +++++++++++++++++++++
+ .../03_HOOK_ENRICHMENT_INPUT_CONTRACT.md           | 205 +++++++++
+ contentPack-spec/04_MECHANICAL_GATE_SPEC.md        | 298 ++++++++++++
+ contentPack-spec/05_RUNTIME_DATA_FLOW.md           | 354 ++++++++++++++
+ contentPack-spec/README.md                         | 110 +++++
+ 6 files changed, 1721 insertions(+)

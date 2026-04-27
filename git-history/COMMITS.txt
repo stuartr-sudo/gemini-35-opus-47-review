@@ -1,0 +1,8 @@
+fa59e52 docs(contentPack): add PROMPT_TEMPLATE_EXAMPLE.md — the skeleton to fork 60 times
+2bf4edc docs(contentPack): expand §9 output contract — quantities, shapes, enums
+ceeb256 contentPack: approval API + UI + wiring audit + cron disable
+4cc69d2 contentPack: seed 6 more rewriter prompts (Opus sub-agent batch 2)
+b5f15c1 contentPack: dummy-data smoke test + marker-word gate fix
+01ac5d6 contentPack rebuild — replaces contentProducer with multiPassWriter pipeline
+fef2647 contentPack-spec: Phase 0/1 corrections from verification pass
+ae6267a docs: contentPack design spec (replaces contentProducer)
